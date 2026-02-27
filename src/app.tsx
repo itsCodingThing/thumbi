@@ -1,5 +1,5 @@
-import "./App.css";
-import logo from "@/assets/thumbi_logo.png";
+import "./app.css";
+
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ThumbnailForm from "@/components/thumbnail-form";
 import ReencodeForm from "@/components/reencode-form";
@@ -14,10 +14,7 @@ const tabs = {
 
 export default function App() {
 	return (
-		<main className="min-h-svh bg-black">
-			<header className="mb-2 flex justify-center">
-				<img alt="app logo" src={logo} className="w-25 h-25" />
-			</header>
+		<main className="max-h-dvh h-screen bg-black">
 			<div className="container mx-auto flex flex-col gap-2">
 				<SourceFile />
 				<Tabs defaultValue={tabs.thumbnail.title}>

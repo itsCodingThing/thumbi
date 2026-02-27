@@ -52,7 +52,7 @@ export default function ReencodeForm() {
 		setScreenLoader(true);
 
 		try {
-			await changeEncoding(sourcePath.filePath, destination, format);
+			await changeEncoding(sourcePath.filePath, destination, { format });
 		} catch (error) {
 			toast.error("unable to change format");
 			console.log(error);
