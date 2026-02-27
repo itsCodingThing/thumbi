@@ -14,11 +14,23 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Card, CardContent } from "@/components/ui/card";
+import {
+	Card,
+	CardContent,
+	CardHeader,
+	CardTitle,
+	CardDescription,
+} from "@/components/ui/card";
 import { fileSave } from "@/lib/file-dialog";
 import { useFullScreenLoader } from "@/components/full-screen-loader";
 import { useSourceFile } from "@/components/source-file";
+import { RefreshIcon, FolderOpenIcon, VideoFileIcon } from "@/components/icons";
+
+const formatLabels: Record<VideoFormat, { label: string; desc: string }> = {
+	mp4: { label: "MP4", desc: "Most compatible" },
+	mkv: { label: "MKV", desc: "Flexible container" },
+	avi: { label: "AVI", desc: "Legacy format" },
+};
 
 export default function ReencodeForm() {
 	const { setScreenLoader } = useFullScreenLoader();
@@ -43,7 +55,7 @@ export default function ReencodeForm() {
 
 			setDestination(blob);
 		} catch (error) {
-			toast.error("unable to select destination path");
+			toast.error("Unable to select destination path");
 			console.log(error);
 		}
 	};
@@ -54,53 +66,104 @@ export default function ReencodeForm() {
 		try {
 			await changeEncoding(sourcePath.filePath, destination, { format });
 		} catch (error) {
-			toast.error("unable to change format");
+			toast.error("Unable to change format");
 			console.log(error);
 		}
 
 		setScreenLoader(false);
 	};
 
+	const isDisabled = !sourcePath.fileInfo || !destination;
+
 	return (
-		<Card>
-			<CardContent>
-				<form className="grid grid-cols-2 gap-2">
-					<Input
-						disabled
-						className="col-span-2"
-						type="text"
-						placeholder="select where to store"
-						defaultValue={destination}
-					/>
-					<Button className="cursor-pointer" type="button" onClick={selectSave}>
-						select save
-					</Button>
+		<Card className="border-zinc-800/50 bg-zinc-900/30">
+			<CardHeader>
+				<CardTitle className="text-zinc-100 flex items-center gap-2">
+					<RefreshIcon className="w-5 h-5 text-violet-400" />
+					Re-encode Video
+				</CardTitle>
+				<CardDescription className="text-zinc-500">
+					Convert video to a different format
+				</CardDescription>
+			</CardHeader>
+			<CardContent className="space-y-6">
+				<div className="space-y-2">
+					<label
+						htmlFor="format-select"
+						className="text-sm font-medium text-zinc-300"
+					>
+						Output Format
+					</label>
 					<Select
+						value={format}
 						onValueChange={(v) => {
 							if (isSupportedVideoFormat(v)) {
 								setFormat(v);
 							}
 						}}
 					>
-						<SelectTrigger className="cursor-pointer w-full">
-							<SelectValue placeholder="Format" />
+						<SelectTrigger
+							id="format-select"
+							className="cursor-pointer bg-zinc-800/50 border-zinc-700 hover:bg-zinc-800 hover:border-zinc-600"
+						>
+							<div className="flex items-center gap-2">
+								<VideoFileIcon className="w-4 h-4 text-zinc-500" />
+								<SelectValue placeholder="Select format" />
+							</div>
 						</SelectTrigger>
-						<SelectContent>
+						<SelectContent className="bg-zinc-900 border-zinc-800">
 							{SupportedVideoFormats.map((f) => (
-								<SelectItem className="cursor-pointer" value={f} key={f}>
-									{f}
+								<SelectItem
+									className="cursor-pointer focus:bg-zinc-800 focus:text-zinc-100"
+									value={f}
+									key={f}
+								>
+									<div className="flex items-center gap-2">
+										<span className="font-medium">{formatLabels[f].label}</span>
+										<span className="text-zinc-500 text-sm">
+											{formatLabels[f].desc}
+										</span>
+									</div>
 								</SelectItem>
 							))}
 						</SelectContent>
 					</Select>
-					<Button
-						className="col-span-2 cursor-pointer"
-						type="button"
-						onClick={change}
+				</div>
+
+				<div className="space-y-2">
+					<label
+						htmlFor="save-location"
+						className="text-sm font-medium text-zinc-300"
 					>
-						change format
-					</Button>
-				</form>
+						Save Location
+					</label>
+					<div className="flex gap-2">
+						<div className="flex-1 px-3 py-2.5 rounded-lg bg-zinc-800/50 border border-zinc-700/50 text-zinc-400 text-sm truncate">
+							{destination || "No file selected"}
+						</div>
+						<Button
+							type="button"
+							id="save-location"
+							variant="outline"
+							className="cursor-pointer border-zinc-700 hover:bg-zinc-800 hover:text-zinc-100"
+							onClick={selectSave}
+						>
+							<FolderOpenIcon className="w-4 h-4 mr-1.5" />
+							Save As
+						</Button>
+					</div>
+				</div>
+
+				<Button
+					type="button"
+					className="w-full cursor-pointer bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white font-medium py-6"
+					onClick={change}
+					disabled={isDisabled}
+				>
+					{isDisabled
+						? "Select a video and output location"
+						: `Convert to ${format.toUpperCase()}`}
+				</Button>
 			</CardContent>
 		</Card>
 	);
