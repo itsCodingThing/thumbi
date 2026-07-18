@@ -17,11 +17,13 @@ import {
 interface SourceFileState {
 	filePath: string;
 	fileInfo: FileInfo | null;
+	enableHA: boolean;
 }
 
 const sourceFile = atom<SourceFileState>({
 	filePath: "",
 	fileInfo: null,
+	enableHA: false,
 });
 
 export function useSourceFile() {
@@ -83,6 +85,7 @@ export default function SourceFile() {
 
 	return (
 		<div className="space-y-4">
+			{/* Video Details */}
 			<Card className="overflow-hidden border-zinc-800/50 bg-zinc-900/30">
 				{isPending ? (
 					<div className="flex flex-col items-center justify-center py-12 text-zinc-500">
@@ -169,6 +172,7 @@ export default function SourceFile() {
 				)}
 			</Card>
 
+			{/* Hardware Acceleration */}
 			<Card className="border-zinc-800/50 bg-zinc-900/30">
 				<div className="flex items-center justify-between p-4">
 					<div className="flex items-center gap-3">
@@ -187,6 +191,9 @@ export default function SourceFile() {
 					<Switch
 						id="gpu"
 						className="cursor-pointer data-[state=checked]:bg-violet-500"
+						onCheckedChange={(checked) => {
+							setSourceFile((prev) => ({ ...prev, enableHA: checked }));
+						}}
 					/>
 				</div>
 			</Card>

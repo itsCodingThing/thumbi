@@ -1,10 +1,13 @@
 import { toast } from "sonner";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import {
+	SupportedVideoEncoders,
 	SupportedVideoFormats,
 	type VideoFormat,
+	type VideoEncoder,
 	changeEncoding,
 	isSupportedVideoFormat,
+	isSupportedVideoEncoder,
 } from "@/lib/ffmpeg";
 import {
 	Select,
@@ -22,7 +25,6 @@ import {
 	CardDescription,
 } from "@/components/ui/card";
 import { fileSave } from "@/lib/file-dialog";
-import { useFullScreenLoader } from "@/components/full-screen-loader";
 import { useSourceFile } from "@/components/source-file";
 import { RefreshIcon, FolderOpenIcon, VideoFileIcon } from "@/components/icons";
 
@@ -32,11 +34,18 @@ const formatLabels: Record<VideoFormat, { label: string; desc: string }> = {
 	avi: { label: "AVI", desc: "Legacy format" },
 };
 
+const encoderLabels: Record<VideoEncoder, { label: string; desc: string }> = {
+	h264: { label: "h264", desc: "Most compatible" },
+	h265: { label: "h265", desc: "Better Image" },
+	avi: { label: "avi", desc: "Mordern Better Image but Slow" },
+};
+
 export default function ReencodeForm() {
-	const { setScreenLoader } = useFullScreenLoader();
 	const [sourcePath] = useSourceFile();
 	const [destination, setDestination] = useState("");
 	const [format, setFormat] = useState<VideoFormat>("mp4");
+	const [encoder, setEncoder] = useState<VideoEncoder>("h264");
+	const [isPending, startTransition] = useTransition();
 
 	const selectSave = async () => {
 		try {
@@ -60,20 +69,16 @@ export default function ReencodeForm() {
 		}
 	};
 
-	const change = async () => {
-		setScreenLoader(true);
-
-		try {
-			await changeEncoding(sourcePath.filePath, destination, { format });
-		} catch (error) {
-			toast.error("Unable to change format");
-			console.log(error);
-		}
-
-		setScreenLoader(false);
+	const change = () => {
+		startTransition(async () => {
+			try {
+				await changeEncoding(sourcePath.filePath, destination, { format });
+			} catch (error) {
+				toast.error("Unable to change format");
+				console.log(error);
+			}
+		});
 	};
-
-	const isDisabled = !sourcePath.fileInfo || !destination;
 
 	return (
 		<Card className="border-zinc-800/50 bg-zinc-900/30">
@@ -87,47 +92,96 @@ export default function ReencodeForm() {
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-6">
-				<div className="space-y-2">
-					<label
-						htmlFor="format-select"
-						className="text-sm font-medium text-zinc-300"
-					>
-						Output Format
-					</label>
-					<Select
-						value={format}
-						onValueChange={(v) => {
-							if (isSupportedVideoFormat(v)) {
-								setFormat(v);
-							}
-						}}
-					>
-						<SelectTrigger
-							id="format-select"
-							className="cursor-pointer bg-zinc-800/50 border-zinc-700 hover:bg-zinc-800 hover:border-zinc-600"
+				<div className="flex gap-2">
+					<div className="space-y-2">
+						<label
+							htmlFor="format-select"
+							className="text-sm font-medium text-zinc-300"
 						>
-							<div className="flex items-center gap-2">
-								<VideoFileIcon className="w-4 h-4 text-zinc-500" />
-								<SelectValue placeholder="Select format" />
-							</div>
-						</SelectTrigger>
-						<SelectContent className="bg-zinc-900 border-zinc-800">
-							{SupportedVideoFormats.map((f) => (
-								<SelectItem
-									className="cursor-pointer focus:bg-zinc-800 focus:text-zinc-100"
-									value={f}
-									key={f}
-								>
-									<div className="flex items-center gap-2">
-										<span className="font-medium">{formatLabels[f].label}</span>
-										<span className="text-zinc-500 text-sm">
-											{formatLabels[f].desc}
-										</span>
-									</div>
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
+							Output Format
+						</label>
+						<Select
+							value={format}
+							onValueChange={(v) => {
+								if (isSupportedVideoFormat(v)) {
+									setFormat(v);
+								}
+							}}
+						>
+							<SelectTrigger
+								id="format-select"
+								className="cursor-pointer bg-zinc-800/50 border-zinc-700 hover:bg-zinc-800 hover:border-zinc-600"
+							>
+								<div className="flex items-center gap-2">
+									<VideoFileIcon className="w-4 h-4 text-zinc-500" />
+									<SelectValue placeholder="Select format" />
+								</div>
+							</SelectTrigger>
+							<SelectContent className="bg-zinc-900 border-zinc-800">
+								{SupportedVideoFormats.map((f) => (
+									<SelectItem
+										className="cursor-pointer focus:bg-zinc-800 focus:text-zinc-100"
+										value={f}
+										key={f}
+									>
+										<div className="flex items-center gap-2">
+											<span className="font-medium">
+												{formatLabels[f].label}
+											</span>
+											<span className="text-zinc-500 text-sm">
+												{formatLabels[f].desc}
+											</span>
+										</div>
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					</div>
+
+					<div className="space-y-2">
+						<label
+							htmlFor="format-select"
+							className="text-sm font-medium text-zinc-300"
+						>
+							Encoder
+						</label>
+						<Select
+							value={encoder}
+							onValueChange={(v) => {
+								if (isSupportedVideoEncoder(v)) {
+									setEncoder(v);
+								}
+							}}
+						>
+							<SelectTrigger
+								id="format-select"
+								className="cursor-pointer bg-zinc-800/50 border-zinc-700 hover:bg-zinc-800 hover:border-zinc-600"
+							>
+								<div className="flex items-center gap-2">
+									<VideoFileIcon className="w-4 h-4 text-zinc-500" />
+									<SelectValue placeholder="Select format" />
+								</div>
+							</SelectTrigger>
+							<SelectContent className="bg-zinc-900 border-zinc-800">
+								{SupportedVideoEncoders.map((f) => (
+									<SelectItem
+										className="cursor-pointer focus:bg-zinc-800 focus:text-zinc-100"
+										value={f}
+										key={f}
+									>
+										<div className="flex items-center gap-2">
+											<span className="font-medium">
+												{encoderLabels[f].label}
+											</span>
+											<span className="text-zinc-500 text-sm">
+												{encoderLabels[f].desc}
+											</span>
+										</div>
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					</div>
 				</div>
 
 				<div className="space-y-2">
@@ -158,11 +212,9 @@ export default function ReencodeForm() {
 					type="button"
 					className="w-full cursor-pointer bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white font-medium py-6"
 					onClick={change}
-					disabled={isDisabled}
+					disabled={isPending}
 				>
-					{isDisabled
-						? "Select a video and output location"
-						: `Convert to ${format.toUpperCase()}`}
+					Select a video and output location
 				</Button>
 			</CardContent>
 		</Card>

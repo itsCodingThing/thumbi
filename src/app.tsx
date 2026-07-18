@@ -16,11 +16,11 @@ const videoTabs = {
 
 export default function App() {
 	return (
-		<main className="max-h-dvh h-full bg-linear-to-br from-zinc-950 via-zinc-900 to-zinc-950">
+		<main className="min-h-dvh h-full bg-linear-to-br from-zinc-950 via-zinc-900 to-zinc-950">
 			<header className="border-b border-zinc-800/50 bg-zinc-950/50 backdrop-blur-sm sticky top-0 z-10">
 				<div className="container mx-auto px-4 py-4">
 					<div className="flex items-center gap-3">
-						<div className="p-2 rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600">
+						<div className="p-2 rounded-xl bg-linear-to-br from-violet-500 to-fuchsia-600">
 							<MovieCreationIcon className="w-6 h-6 text-white" />
 						</div>
 						<div>
@@ -35,14 +35,14 @@ export default function App() {
 				<Tabs defaultValue="video" className="space-y-6">
 					<TabsList className="grid w-full grid-cols-2 bg-zinc-900/50 p-1 rounded-xl h-auto">
 						<TabsTrigger
-							className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-fuchsia-600 data-[state=active]:text-white rounded-lg py-2.5 font-medium transition-all duration-200 flex items-center justify-center gap-2"
+							className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-fuchsia-600 data-[state=active]:text-white rounded-lg py-2.5 font-medium transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer"
 							value="video"
 						>
 							<MovieCreationIcon className="w-4 h-4" />
 							Video
 						</TabsTrigger>
 						<TabsTrigger
-							className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-fuchsia-600 data-[state=active]:text-white rounded-lg py-2.5 font-medium transition-all duration-200 flex items-center justify-center gap-2"
+							className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-fuchsia-600 data-[state=active]:text-white rounded-lg py-2.5 font-medium transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer"
 							value="image"
 						>
 							<ImageIcon className="w-4 h-4" />

@@ -8,6 +8,12 @@ export function isSupportedVideoFormat(value: string): value is VideoFormat {
 	return SupportedVideoFormats.some((f) => f === value);
 }
 
+export const SupportedVideoEncoders = ["h264", "h265", "avi"] as const;
+export type VideoEncoder = (typeof SupportedVideoEncoders)[number];
+export function isSupportedVideoEncoder(value: string): value is VideoEncoder {
+	return SupportedVideoFormats.some((f) => f === value);
+}
+
 const FileInfoSchema = zod.object({
 	streams: zod.array(
 		zod.object({
@@ -59,6 +65,7 @@ const FileInfoSchema = zod.object({
 		bit_rate: zod.string().default("N/A"),
 	}),
 });
+
 export type FileInfo = zod.output<typeof FileInfoSchema> & {
 	format: { fps: number };
 };
@@ -75,12 +82,21 @@ export async function changeEncoding(
 ) {
 	const { format, reencode = true } = options;
 
-	// without reencoding fast beacuse it only changes containers
-	const args = ["-i", source, "-c", "copy", `${destination}.${format}`];
-
-	if (reencode) {
-		args.splice(2, 2);
-	}
+	const args = [
+		"-vaapi_device",
+		" /dev/dri/renderD128",
+		"-i",
+		source,
+		"-progress",
+		"pipe:1",
+		"-vf",
+		"hwupload,scale_vaapi=w=1920:h=1080,format=nv12",
+		"-c:v",
+		"h264_vaapi",
+		"-c:a",
+		"copy",
+		`${destination}.${format}`,
+	];
 
 	const command = Command.sidecar("binaries/ffmpeg", args);
 	await command.execute();
@@ -91,6 +107,7 @@ interface ThumbnailOptions {
 	quality?: "high" | "low";
 	format?: "jpg" | "png";
 }
+
 export async function generateThumbnails(
 	source: string,
 	destination: string,
