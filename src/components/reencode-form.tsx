@@ -24,9 +24,20 @@ import {
 	CardTitle,
 	CardDescription,
 } from "@/components/ui/card";
-import { fileSave } from "@/lib/file-dialog";
-import { useSourceFile } from "@/components/source-file";
+import { fileSaveDialog } from "@/lib/file-dialog";
+import { sourceFileAtom } from "@/components/source-file";
 import { RefreshIcon, FolderOpenIcon, VideoFileIcon } from "@/components/icons";
+import { invoke } from "@tauri-apps/api/core";
+import { useAtomValue } from "jotai";
+import { fileSave } from "browser-fs-access";
+import {
+	Conversion,
+	Mp4OutputFormat,
+	Output,
+	QUALITY_VERY_LOW,
+	StreamTarget,
+} from "mediabunny";
+import { input } from "zod";
 
 const formatLabels: Record<VideoFormat, { label: string; desc: string }> = {
 	mp4: { label: "MP4", desc: "Most compatible" },
@@ -41,42 +52,57 @@ const encoderLabels: Record<VideoEncoder, { label: string; desc: string }> = {
 };
 
 export default function ReencodeForm() {
-	const [sourcePath] = useSourceFile();
+	const sourcePath = useAtomValue(sourceFileAtom);
 	const [destination, setDestination] = useState("");
 	const [format, setFormat] = useState<VideoFormat>("mp4");
 	const [encoder, setEncoder] = useState<VideoEncoder>("h264");
 	const [isPending, startTransition] = useTransition();
 
-	const selectSave = async () => {
-		try {
-			const blob = await fileSave({
-				filters: [
-					{
-						name: "Save File",
-						extensions: SupportedVideoFormats.slice(),
-					},
-				],
-			});
-
-			if (!blob) {
-				throw new Error("select path where to save");
-			}
-
-			setDestination(blob);
-		} catch (error) {
-			toast.error("Unable to select destination path");
-			console.log(error);
-		}
-	};
-
 	const change = () => {
 		startTransition(async () => {
-			try {
-				await changeEncoding(sourcePath.filePath, destination, { format });
-			} catch (error) {
-				toast.error("Unable to change format");
-				console.log(error);
+			if (!sourcePath.input) {
+				return;
 			}
+
+			const handle = await fileSave(new Blob(), { fileName: "unknown" });
+			if (!handle) {
+				return;
+			}
+
+			const writableStream = await handle.createWritable();
+
+			const output = new Output({
+				target: new StreamTarget(writableStream),
+				format: new Mp4OutputFormat(),
+			});
+
+			// Initialize the conversion process
+			const currentConversion = await Conversion.init({
+				input: sourcePath.input,
+				output,
+				tracks: "primary", // Keep only one track per type
+				video: {
+					width: 720,
+				},
+				audio: {
+					codec: "opus",
+					bitrate: QUALITY_VERY_LOW,
+				},
+			});
+
+			if (!currentConversion.isValid) {
+				console.info(currentConversion.discardedTracks);
+				throw new Error(
+					"Conversion is invalid and cannot be executed; see the console for more.",
+				);
+			}
+
+			currentConversion.onProgress = (newProgress, newProcessedTime) => {
+				console.log(newProgress, newProcessedTime);
+			};
+
+			// Start the conversion process
+			await currentConversion.execute();
 		});
 	};
 
@@ -200,7 +226,7 @@ export default function ReencodeForm() {
 							id="save-location"
 							variant="outline"
 							className="cursor-pointer border-zinc-700 hover:bg-zinc-800 hover:text-zinc-100"
-							onClick={selectSave}
+							onClick={() => {}}
 						>
 							<FolderOpenIcon className="w-4 h-4 mr-1.5" />
 							Save As

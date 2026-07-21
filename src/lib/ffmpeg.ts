@@ -82,24 +82,15 @@ export async function changeEncoding(
 ) {
 	const { format, reencode = true } = options;
 
-	const args = [
-		"-vaapi_device",
-		" /dev/dri/renderD128",
-		"-i",
-		source,
-		"-progress",
-		"pipe:1",
-		"-vf",
-		"hwupload,scale_vaapi=w=1920:h=1080,format=nv12",
-		"-c:v",
-		"h264_vaapi",
-		"-c:a",
-		"copy",
-		`${destination}.${format}`,
-	];
+	const args = ["-i", source, "-c:v", "libx264", `${destination}.${format}`];
 
 	const command = Command.sidecar("binaries/ffmpeg", args);
-	await command.execute();
+
+	command.stdout.addListener("data", (data) => {
+		console.log(data);
+	});
+
+	return await command.execute();
 }
 
 interface ThumbnailOptions {

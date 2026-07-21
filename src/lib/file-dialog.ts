@@ -1,1 +1,4 @@
-export { open as fileOpen, save as fileSave } from "@tauri-apps/plugin-dialog";
+export {
+	open as fileOpenDialog,
+	save as fileSaveDialog,
+} from "@tauri-apps/plugin-dialog";

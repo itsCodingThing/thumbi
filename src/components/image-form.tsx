@@ -9,7 +9,7 @@ import {
 	CardTitle,
 	CardDescription,
 } from "@/components/ui/card";
-import { fileOpen, fileSave } from "@/lib/file-dialog";
+import { fileOpenDialog, fileSaveDialog } from "@/lib/file-dialog";
 import { useFullScreenLoader } from "@/components/full-screen-loader";
 import { FolderUploadIcon, ImageIcon, TransformIcon } from "@/components/icons";
 
@@ -47,7 +47,7 @@ export default function ImageForm() {
 
 	const selectFile = async () => {
 		try {
-			const blob = await fileOpen({
+			const blob = await fileOpenDialog({
 				multiple: false,
 				directory: false,
 				filters: [
@@ -74,7 +74,7 @@ export default function ImageForm() {
 
 	const selectSave = async () => {
 		try {
-			const blob = await fileSave({
+			const blob = await fileSaveDialog({
 				filters: [
 					{
 						name: "Image",

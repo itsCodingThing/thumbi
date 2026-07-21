@@ -17,7 +17,10 @@ pub fn run() {
             Ok(())
         })
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![commands::generate_thumbnail])
+        .invoke_handler(tauri::generate_handler![
+            commands::generate_thumbnail,
+            commands::reencode
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

@@ -1,11 +1,8 @@
-import { atom, useAtom } from "jotai";
+import { atom, useAtom, useAtomValue } from "jotai";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { fileOpen } from "@/lib/file-dialog";
-import { type FileInfo, probeVideo } from "@/lib/ffmpeg";
-import { useTransition } from "react";
-import { Switch } from "@/components/ui/switch";
+import type { FileInfo } from "@/lib/ffmpeg";
 import {
 	FolderUploadIcon,
 	VideoFileIcon,
@@ -13,148 +10,84 @@ import {
 	TimerIcon,
 	SpeedIcon,
 } from "@/components/icons";
+import { ALL_FORMATS, BlobSource, Input, type PacketStats } from "mediabunny";
+import { fileOpen } from "browser-fs-access";
+import { useTransition } from "react";
 
 interface SourceFileState {
 	filePath: string;
 	fileInfo: FileInfo | null;
-	enableHA: boolean;
+	input: Input | null;
+	isSourceSelected: boolean;
+	stats: {
+		name: string;
+		size: number;
+		height: number;
+		width: number;
+		duration: number;
+		packetStats: PacketStats | null;
+	};
 }
 
-const sourceFile = atom<SourceFileState>({
+export const sourceFileAtom = atom<SourceFileState>({
 	filePath: "",
 	fileInfo: null,
-	enableHA: false,
+	input: null,
+	isSourceSelected: false,
+	stats: {
+		name: "",
+		size: 0,
+		height: 0,
+		width: 0,
+		duration: 0,
+		packetStats: null,
+	},
 });
 
-export function useSourceFile() {
-	return useAtom(sourceFile);
-}
-
-function formatFileSize(bytes: string): string {
-	const mb = Number(bytes);
-	if (mb >= 1024) {
-		return `${(mb / 1024).toFixed(2)} GB`;
-	}
-	return `${mb.toFixed(2)} MB`;
-}
-
-function formatDuration(seconds: string): string {
-	const secs = Number(seconds) * 60;
-	const mins = Math.floor(secs / 60);
-	const remainingSecs = Math.floor(secs % 60);
-	if (mins >= 60) {
-		const hours = Math.floor(mins / 60);
-		const remainingMins = mins % 60;
-		return `${hours}h ${remainingMins}m ${remainingSecs}s`;
-	}
-	return `${mins}m ${remainingSecs}s`;
-}
-
 export default function SourceFile() {
-	const [sourceFile, setSourceFile] = useSourceFile();
+	const [sourceFile, setSourceFile] = useAtom(sourceFileAtom);
 	const [isPending, startTransition] = useTransition();
 
 	const selectFile = async () => {
 		try {
-			const blob = await fileOpen({
-				multiple: false,
-				directory: false,
-			});
-
+			const blob = await fileOpen();
 			if (!blob) {
 				throw new Error("no path");
 			}
 
-			startTransition(async () => {
-				try {
-					const result = await probeVideo(blob);
-					setSourceFile((file) => ({ ...file, fileInfo: result }));
-				} catch (error) {
-					toast.error(`Unable to probe file: ${error}`);
-				}
+			const sourceInput = new Input({
+				source: new BlobSource(blob),
+				formats: ALL_FORMATS,
 			});
 
-			setSourceFile((file) => ({ ...file, filePath: blob }));
+			startTransition(async () => {
+				const track = await sourceInput.getPrimaryVideoTrack();
+
+				setSourceFile({
+					filePath: "",
+					fileInfo: null,
+					input: sourceInput,
+					isSourceSelected: true,
+					stats: {
+						name: blob.name,
+						size: blob.size,
+						width: (await track?.getDisplayWidth()) ?? 0,
+						height: (await track?.getDisplayHeight()) ?? 0,
+						duration: (await track?.computeDuration()) ?? 0,
+						packetStats: (await track?.computePacketStats(100)) ?? null,
+					},
+				});
+			});
 		} catch (error) {
 			toast.error(`Unable to select path: ${error}`);
 		}
 	};
 
-	const fileName =
-		sourceFile.fileInfo?.format.filename.split(/[/\\]/).pop() || "";
-
 	return (
 		<div className="space-y-4">
-			{/* Video Details */}
 			<Card className="overflow-hidden border-zinc-800/50 bg-zinc-900/30">
-				{isPending ? (
-					<div className="flex flex-col items-center justify-center py-12 text-zinc-500">
-						<div className="w-8 h-8 border-2 border-zinc-600 border-t-violet-500 rounded-full animate-spin mb-3" />
-						<p className="text-sm">Loading file info...</p>
-					</div>
-				) : sourceFile.fileInfo ? (
-					<div className="p-5">
-						<div className="flex items-start gap-4 mb-5">
-							<div className="p-3 rounded-xl bg-gradient-to-br from-violet-500/20 to-fuchsia-500/20 border border-violet-500/30">
-								<VideoFileIcon className="w-8 h-8 text-violet-400" />
-							</div>
-							<div className="flex-1 min-w-0">
-								<h3 className="font-medium text-zinc-100 truncate">
-									{fileName}
-								</h3>
-								<p className="text-sm text-zinc-500">Video file ready</p>
-							</div>
-							<Button
-								type="button"
-								variant="outline"
-								size="sm"
-								className="cursor-pointer border-zinc-700 hover:bg-zinc-800 hover:text-zinc-100"
-								onClick={selectFile}
-							>
-								<FolderUploadIcon className="w-4 h-4 mr-1.5" />
-								Change
-							</Button>
-						</div>
-
-						<div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-							<div className="flex items-center gap-2.5 p-2.5 rounded-lg bg-zinc-800/40">
-								<StorageIcon className="w-4 h-4 text-zinc-500" />
-								<div>
-									<p className="text-xs text-zinc-500">Size</p>
-									<p className="text-sm font-medium text-zinc-200">
-										{formatFileSize(sourceFile.fileInfo.format.size)}
-									</p>
-								</div>
-							</div>
-							<div className="flex items-center gap-2.5 p-2.5 rounded-lg bg-zinc-800/40">
-								<TimerIcon className="w-4 h-4 text-zinc-500" />
-								<div>
-									<p className="text-xs text-zinc-500">Duration</p>
-									<p className="text-sm font-medium text-zinc-200">
-										{formatDuration(sourceFile.fileInfo.format.duration)}
-									</p>
-								</div>
-							</div>
-							<div className="flex items-center gap-2.5 p-2.5 rounded-lg bg-zinc-800/40">
-								<SpeedIcon className="w-4 h-4 text-zinc-500" />
-								<div>
-									<p className="text-xs text-zinc-500">FPS</p>
-									<p className="text-sm font-medium text-zinc-200">
-										{sourceFile.fileInfo.format.fps}
-									</p>
-								</div>
-							</div>
-							<div className="flex items-center gap-2.5 p-2.5 rounded-lg bg-zinc-800/40">
-								<VideoFileIcon className="w-4 h-4 text-zinc-500" />
-								<div>
-									<p className="text-xs text-zinc-500">Format</p>
-									<p className="text-sm font-medium text-zinc-200 uppercase">
-										{sourceFile.fileInfo.format.format_name?.split(",")[0]}
-									</p>
-								</div>
-							</div>
-						</div>
-					</div>
+				{sourceFile.isSourceSelected ? (
+					<SourceFileDetails />
 				) : (
 					<button
 						type="button"
@@ -171,32 +104,72 @@ export default function SourceFile() {
 					</button>
 				)}
 			</Card>
+		</div>
+	);
+}
 
-			{/* Hardware Acceleration */}
-			<Card className="border-zinc-800/50 bg-zinc-900/30">
-				<div className="flex items-center justify-between p-4">
-					<div className="flex items-center gap-3">
-						<div className="p-2 rounded-lg bg-amber-500/10">
-							<SpeedIcon className="w-4 h-4 text-amber-400" />
-						</div>
-						<div>
-							<p className="text-sm font-medium text-zinc-200">
-								Hardware Acceleration
-							</p>
-							<p className="text-xs text-zinc-500">
-								Use GPU for faster processing
-							</p>
-						</div>
-					</div>
-					<Switch
-						id="gpu"
-						className="cursor-pointer data-[state=checked]:bg-violet-500"
-						onCheckedChange={(checked) => {
-							setSourceFile((prev) => ({ ...prev, enableHA: checked }));
-						}}
-					/>
+function SourceFileDetails() {
+	const sourceFile = useAtomValue(sourceFileAtom);
+
+	return (
+		<div className="p-5">
+			<div className="flex items-start gap-4 mb-5">
+				<div className="p-3 rounded-xl bg-gradient-to-br from-violet-500/20 to-fuchsia-500/20 border border-violet-500/30">
+					<VideoFileIcon className="w-8 h-8 text-violet-400" />
 				</div>
-			</Card>
+				<div className="flex-1 min-w-0">
+					<h3 className="font-medium text-zinc-100 truncate">
+						{sourceFile.stats.name}
+					</h3>
+					<p className="text-sm text-zinc-500">Video file ready</p>
+				</div>
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					className="cursor-pointer border-zinc-700 hover:bg-zinc-800 hover:text-zinc-100"
+				>
+					<FolderUploadIcon className="w-4 h-4 mr-1.5" />
+					Change
+				</Button>
+			</div>
+
+			<div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+				<div className="flex items-center gap-2.5 p-2.5 rounded-lg bg-zinc-800/40">
+					<StorageIcon className="w-4 h-4 text-zinc-500" />
+					<div>
+						<p className="text-xs text-zinc-500">Size</p>
+						<p className="text-sm font-medium text-zinc-200">
+							{sourceFile.stats.size}
+						</p>
+					</div>
+				</div>
+				<div className="flex items-center gap-2.5 p-2.5 rounded-lg bg-zinc-800/40">
+					<TimerIcon className="w-4 h-4 text-zinc-500" />
+					<div>
+						<p className="text-xs text-zinc-500">Duration</p>
+						<p className="text-sm font-medium text-zinc-200">
+							{sourceFile.stats.duration}
+						</p>
+					</div>
+				</div>
+				<div className="flex items-center gap-2.5 p-2.5 rounded-lg bg-zinc-800/40">
+					<SpeedIcon className="w-4 h-4 text-zinc-500" />
+					<div>
+						<p className="text-xs text-zinc-500">FPS</p>
+						<p className="text-sm font-medium text-zinc-200">
+							{sourceFile.stats.packetStats?.averagePacketRate ?? 0}
+						</p>
+					</div>
+				</div>
+				<div className="flex items-center gap-2.5 p-2.5 rounded-lg bg-zinc-800/40">
+					<VideoFileIcon className="w-4 h-4 text-zinc-500" />
+					<div>
+						<p className="text-xs text-zinc-500">Format</p>
+						<p className="text-sm font-medium text-zinc-200 uppercase">n/a</p>
+					</div>
+				</div>
+			</div>
 		</div>
 	);
 }

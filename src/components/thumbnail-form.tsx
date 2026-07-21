@@ -9,14 +9,15 @@ import {
 	CardDescription,
 } from "@/components/ui/card";
 import { useFullScreenLoader } from "@/components/full-screen-loader";
-import { useSourceFile } from "@/components/source-file";
+import { sourceFileAtom } from "@/components/source-file";
 import { generateThumbnails } from "@/lib/ffmpeg";
 import { Slider } from "@/components/ui/slider";
 import { FolderOpenIcon } from "@/components/icons";
+import { useAtomValue } from "jotai";
 
 export default function ThumbnailForm() {
 	const { setScreenLoader } = useFullScreenLoader();
-	const [sourceFile] = useSourceFile();
+	const sourceFile = useAtomValue(sourceFileAtom);
 	const [destination, setDestination] = useState("");
 	const [thumbs, setThumbs] = useState(10);
 
