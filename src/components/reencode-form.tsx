@@ -1,11 +1,9 @@
-import { toast } from "sonner";
-import { useState, useTransition } from "react";
+import { useState, startTransition, useRef } from "react";
 import {
 	SupportedVideoEncoders,
 	SupportedVideoFormats,
 	type VideoFormat,
 	type VideoEncoder,
-	changeEncoding,
 	isSupportedVideoFormat,
 	isSupportedVideoEncoder,
 } from "@/lib/ffmpeg";
@@ -24,10 +22,8 @@ import {
 	CardTitle,
 	CardDescription,
 } from "@/components/ui/card";
-import { fileSaveDialog } from "@/lib/file-dialog";
 import { sourceFileAtom } from "@/components/source-file";
-import { RefreshIcon, FolderOpenIcon, VideoFileIcon } from "@/components/icons";
-import { invoke } from "@tauri-apps/api/core";
+import { RefreshIcon, VideoFileIcon } from "@/components/icons";
 import { useAtomValue } from "jotai";
 import { fileSave } from "browser-fs-access";
 import {
@@ -37,7 +33,8 @@ import {
 	QUALITY_VERY_LOW,
 	StreamTarget,
 } from "mediabunny";
-import { input } from "zod";
+import { Spinner } from "@/components/ui/spinner";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 
 const formatLabels: Record<VideoFormat, { label: string; desc: string }> = {
 	mp4: { label: "MP4", desc: "Most compatible" },
@@ -51,59 +48,69 @@ const encoderLabels: Record<VideoEncoder, { label: string; desc: string }> = {
 	avi: { label: "avi", desc: "Mordern Better Image but Slow" },
 };
 
+type ProgressStatus = "idle" | "processing" | "finished";
+
 export default function ReencodeForm() {
 	const sourcePath = useAtomValue(sourceFileAtom);
-	const [destination, setDestination] = useState("");
 	const [format, setFormat] = useState<VideoFormat>("mp4");
 	const [encoder, setEncoder] = useState<VideoEncoder>("h264");
-	const [isPending, startTransition] = useTransition();
+	const [progress, setProgress] = useState(0);
+	const [progressStatus, setProgressStatus] = useState<ProgressStatus>("idle");
+	const currentConversionRef = useRef<Conversion | null>(null);
 
-	const change = () => {
-		startTransition(async () => {
-			if (!sourcePath.input) {
-				return;
-			}
+	const change = async () => {
+		if (!sourcePath.input) {
+			return;
+		}
 
-			const handle = await fileSave(new Blob(), { fileName: "unknown" });
-			if (!handle) {
-				return;
-			}
+		const handle = await fileSave(new Blob(), { fileName: "unknown" });
+		if (!handle) {
+			return;
+		}
 
-			const writableStream = await handle.createWritable();
+		const writableStream = await handle.createWritable();
 
-			const output = new Output({
-				target: new StreamTarget(writableStream),
-				format: new Mp4OutputFormat(),
-			});
-
-			// Initialize the conversion process
-			const currentConversion = await Conversion.init({
-				input: sourcePath.input,
-				output,
-				tracks: "primary", // Keep only one track per type
-				video: {
-					width: 720,
-				},
-				audio: {
-					codec: "opus",
-					bitrate: QUALITY_VERY_LOW,
-				},
-			});
-
-			if (!currentConversion.isValid) {
-				console.info(currentConversion.discardedTracks);
-				throw new Error(
-					"Conversion is invalid and cannot be executed; see the console for more.",
-				);
-			}
-
-			currentConversion.onProgress = (newProgress, newProcessedTime) => {
-				console.log(newProgress, newProcessedTime);
-			};
-
-			// Start the conversion process
-			await currentConversion.execute();
+		const output = new Output({
+			target: new StreamTarget(writableStream),
+			format: new Mp4OutputFormat(),
 		});
+
+		// Initialize the conversion process
+		const currentConversion = await Conversion.init({
+			input: sourcePath.input,
+			output,
+			tracks: "primary", // Keep only one track per type
+			video: {
+				width: 720,
+			},
+			audio: {
+				codec: "opus",
+				bitrate: QUALITY_VERY_LOW,
+			},
+		});
+
+		// store conversion instance to use elsewhere
+		currentConversionRef.current = currentConversion;
+
+		if (!currentConversion.isValid) {
+			console.info(currentConversion.discardedTracks);
+
+			throw new Error(
+				"Conversion is invalid and cannot be executed; see the console for more.",
+			);
+		}
+
+		currentConversion.onProgress = (newProgress, _newProcessedTime) => {
+			startTransition(() => {
+				setProgress(Math.floor(newProgress * 100));
+			});
+		};
+
+		setProgressStatus("processing");
+
+		// Start the conversion process
+		await currentConversion.execute();
+		setProgressStatus("finished");
 	};
 
 	return (
@@ -210,39 +217,49 @@ export default function ReencodeForm() {
 					</div>
 				</div>
 
-				<div className="space-y-2">
-					<label
-						htmlFor="save-location"
-						className="text-sm font-medium text-zinc-300"
-					>
-						Save Location
-					</label>
-					<div className="flex gap-2">
-						<div className="flex-1 px-3 py-2.5 rounded-lg bg-zinc-800/50 border border-zinc-700/50 text-zinc-400 text-sm truncate">
-							{destination || "No file selected"}
-						</div>
-						<Button
-							type="button"
-							id="save-location"
-							variant="outline"
-							className="cursor-pointer border-zinc-700 hover:bg-zinc-800 hover:text-zinc-100"
-							onClick={() => {}}
-						>
-							<FolderOpenIcon className="w-4 h-4 mr-1.5" />
-							Save As
-						</Button>
-					</div>
-				</div>
-
 				<Button
 					type="button"
-					className="w-full cursor-pointer bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white font-medium py-6"
+					className="w-full cursor-pointer bg-linear-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white font-medium py-6"
 					onClick={change}
-					disabled={isPending}
+					disabled={progressStatus === "processing"}
 				>
-					Select a video and output location
+					{progressStatus === "processing" ? (
+						<ProgressStatus
+							progress={progress}
+							onCancel={async () => {
+								await currentConversionRef.current?.cancel();
+								setProgressStatus("idle");
+							}}
+						/>
+					) : (
+						<>start process</>
+					)}
 				</Button>
 			</CardContent>
 		</Card>
+	);
+}
+
+interface ProgressStatsProps {
+	progress: number;
+	onCancel?: () => void;
+}
+
+function ProgressStatus(props: ProgressStatsProps) {
+	return (
+		<Dialog open={true}>
+			<DialogContent showCloseButton={false}>
+				<p className="text-2xl text-center">
+					{props.progress}% <span className="animate-pulse">processing...</span>
+				</p>
+				<Button
+					type="button"
+					className="w-full cursor-pointer bg-linear-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white font-medium py-6"
+					onClick={props.onCancel}
+				>
+					Cancel
+				</Button>
+			</DialogContent>
+		</Dialog>
 	);
 }

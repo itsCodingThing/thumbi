@@ -35,14 +35,14 @@ export default function App() {
 				<Tabs defaultValue="video" className="space-y-6">
 					<TabsList className="grid w-full grid-cols-2 bg-zinc-900/50 p-1 rounded-xl h-auto">
 						<TabsTrigger
-							className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-fuchsia-600 data-[state=active]:text-white rounded-lg py-2.5 font-medium transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer"
+							className="data-[state=active]:bg-linear-to-r data-[state=active]:from-violet-600 data-[state=active]:to-fuchsia-600 data-[state=active]:text-white rounded-lg py-2.5 font-medium transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer"
 							value="video"
 						>
 							<MovieCreationIcon className="w-4 h-4" />
 							Video
 						</TabsTrigger>
 						<TabsTrigger
-							className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-fuchsia-600 data-[state=active]:text-white rounded-lg py-2.5 font-medium transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer"
+							className="data-[state=active]:bg-linear-to-r data-[state=active]:from-violet-600 data-[state=active]:to-fuchsia-600 data-[state=active]:text-white rounded-lg py-2.5 font-medium transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer"
 							value="image"
 						>
 							<ImageIcon className="w-4 h-4" />
