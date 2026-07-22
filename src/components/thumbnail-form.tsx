@@ -1,28 +1,27 @@
+import { useAtomValue } from "jotai";
+import { CanvasSink } from "mediabunny";
 import { useState } from "react";
-import { open as fileOpen } from "@tauri-apps/plugin-dialog";
+import { useFullScreenLoader } from "@/components/full-screen-loader";
+import { FolderOpenIcon } from "@/components/icons";
+import { sourceFileAtom } from "@/components/source-file";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
 	CardContent,
+	CardDescription,
 	CardHeader,
 	CardTitle,
-	CardDescription,
 } from "@/components/ui/card";
-import { useFullScreenLoader } from "@/components/full-screen-loader";
-import { sourceFileAtom } from "@/components/source-file";
-import { generateThumbnails } from "@/lib/ffmpeg";
 import { Slider } from "@/components/ui/slider";
-import { FolderOpenIcon } from "@/components/icons";
-import { useAtomValue } from "jotai";
+import { fileOpenDialog } from "@/lib/file-dialog";
 
 export default function ThumbnailForm() {
-	const { setScreenLoader } = useFullScreenLoader();
 	const sourceFile = useAtomValue(sourceFileAtom);
 	const [destination, setDestination] = useState("");
 	const [thumbs, setThumbs] = useState(10);
 
 	const whereToSave = async () => {
-		const blob = await fileOpen({
+		const blob = await fileOpenDialog({
 			directory: true,
 			multiple: false,
 			title: "Select folder to save files in",
@@ -35,15 +34,65 @@ export default function ThumbnailForm() {
 		setDestination(blob);
 	};
 
-	const genThumbnail = async () => {
-		setScreenLoader(true);
-		await generateThumbnails(sourceFile.filePath, destination, {
-			count: thumbs,
-		});
-		setScreenLoader(false);
-	};
+	const generateThumbnail = async () => {
+		if (!sourceFile.input) {
+			return;
+		}
 
-	const isDisabled = !sourceFile.fileInfo || !destination;
+		const videoTrack = await sourceFile.input.getPrimaryVideoTrack();
+
+		if (!videoTrack) {
+			throw new Error("File has no video track.");
+		}
+
+		if ((await videoTrack.getCodec()) === null) {
+			throw new Error("Unsupported video codec.");
+		}
+
+		if (!(await videoTrack.canDecode())) {
+			throw new Error("Unable to decode the video track.");
+		}
+
+		const displayWidth = await videoTrack.getDisplayWidth();
+		const displayHeight = await videoTrack.getDisplayHeight();
+
+		const firstTimestamp = await videoTrack.getFirstTimestamp();
+		const lastTimestamp = await videoTrack.computeDuration();
+		const timestamps = Array.from(
+			{ length: thumbs },
+			(_, i) =>
+				firstTimestamp + (i * (lastTimestamp - firstTimestamp)) / thumbs,
+		);
+
+		const sink = new CanvasSink(videoTrack, {
+			width: displayWidth,
+			height: displayHeight,
+			fit: "fill",
+		});
+
+		const dirHandle = await window.showDirectoryPicker();
+
+		for await (const wrappedCanvas of sink.canvasesAtTimestamps(timestamps)) {
+			if (wrappedCanvas) {
+				const canvasElement = wrappedCanvas.canvas as HTMLCanvasElement;
+				const fileHandle = await dirHandle.getFileHandle(
+					`${window.crypto.randomUUID()}.jpg`,
+					{
+						create: true,
+					},
+				);
+
+				const writalbe = await fileHandle.createWritable();
+
+				canvasElement.toBlob(async (blob) => {
+					await writalbe.write(blob!);
+					await writalbe.close();
+				}, "image/jpg");
+			} else {
+				// Add something to indicate that the thumbnail is missing
+			}
+		}
+	};
 
 	return (
 		<Card className="border-zinc-800/50 bg-zinc-900/30">
@@ -78,7 +127,6 @@ export default function ThumbnailForm() {
 						onValueChange={(val) => {
 							setThumbs(val[0]);
 						}}
-						disabled={!sourceFile.fileInfo}
 					/>
 					<div className="flex justify-between text-xs text-zinc-500">
 						<span>1</span>
@@ -112,12 +160,9 @@ export default function ThumbnailForm() {
 				<Button
 					type="button"
 					className="w-full cursor-pointer bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white font-medium py-6"
-					onClick={genThumbnail}
-					disabled={isDisabled}
+					onClick={generateThumbnail}
 				>
-					{isDisabled
-						? "Select a video and output folder"
-						: "Generate Thumbnails"}
+					Generate Thumbnails
 				</Button>
 			</CardContent>
 		</Card>

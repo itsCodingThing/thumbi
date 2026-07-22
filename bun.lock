@@ -45,6 +45,7 @@
         "@types/react": "19.2.17",
         "@types/react-dom": "19.2.3",
         "@types/web": "^0.0.353",
+        "@types/wicg-file-system-access": "^2023.10.7",
         "@vitejs/plugin-react": "^6.0.3",
         "typescript": "~7.0.2",
         "vite": "^8.1.5",
@@ -389,6 +390,8 @@
     "@types/react-dom": ["@types/react-dom@19.2.3", "", { "peerDependencies": { "@types/react": "^19.2.0" } }, "sha512-jp2L/eY6fn+KgVVQAOqYItbF0VY/YApe5Mz2F0aykSO8gx31bYCZyvSeYxCHKvzHG5eZjc+zyaS5BrBWya2+kQ=="],
 
     "@types/web": ["@types/web@0.0.353", "", {}, "sha512-Oy5oL7g028Z/WdDwQ+qlKwQYQ5kIQd+go3sLykJGIkcFyQlXG8pDGxF03+hEVtox9ueBNIBd1ifvVhKK6hzwog=="],
+
+    "@types/wicg-file-system-access": ["@types/wicg-file-system-access@2023.10.7", "", {}, "sha512-g49ijasEJvCd7ifmAY2D0wdEtt1xRjBbA33PJTiv8mKBr7DoMsPeISoJ8oQOTopSRi+FBWPpPW5ouDj2QPKtGA=="],
 
     "@typescript/typescript-aix-ppc64": ["@typescript/typescript-aix-ppc64@7.0.2", "", { "os": "aix", "cpu": "ppc64" }, "sha512-MTKKkWB7p/0E9xi1d1tHtZ5PiLkGEMIq88pK2CubZjOsLtYTLqhgIgi6zepFa+9GHZ6h05NMCkQxGKiPXMxXtQ=="],
 
