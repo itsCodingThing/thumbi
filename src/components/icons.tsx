@@ -1,22 +1,23 @@
 import { CgSpinnerTwo } from "react-icons/cg";
+
 export {
+	MdAudioFile as AudioFileIcon,
 	MdDriveFolderUpload as FolderUploadIcon,
 	MdDriveFolderUpload as FolderOpenIcon,
-	MdVideoFile as VideoFileIcon,
-	MdAudioFile as AudioFileIcon,
-	MdPictureAsPdf as PdfIcon,
+	MdGraphicEq as GraphicEqIcon,
+	MdHighQuality as QualityIcon,
 	MdImage as ImageIcon,
 	MdMovie as MovieIcon,
-	MdHighQuality as QualityIcon,
+	MdMovieCreation as MovieCreationIcon,
+	MdPhotoSizeSelectLarge as PhotoSizeIcon,
+	MdPictureAsPdf as PdfIcon,
+	MdRefresh as RefreshIcon,
+	MdSettings as SettingsIcon,
+	MdSpeed as SpeedIcon,
 	MdStorage as StorageIcon,
 	MdTimer as TimerIcon,
-	MdSpeed as SpeedIcon,
-	MdGraphicEq as GraphicEqIcon,
-	MdSettings as SettingsIcon,
-	MdMovieCreation as MovieCreationIcon,
-	MdRefresh as RefreshIcon,
 	MdTransform as TransformIcon,
-	MdPhotoSizeSelectLarge as PhotoSizeIcon,
+	MdVideoFile as VideoFileIcon,
 } from "react-icons/md";
 
 export const Spinner = () => {

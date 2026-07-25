@@ -54,6 +54,7 @@
 		"@types/react-dom": "19.2.3",
 		"@types/web": "^0.0.353",
 		"@types/wicg-file-system-access": "^2023.10.7",
+		"@typescript/native-preview": "^7.0.0-dev.20260707.2",
 		"@vitejs/plugin-react": "^6.0.3",
 		"typescript": "~7.0.2",
 		"vite": "^8.1.5"

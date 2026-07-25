@@ -1,22 +1,22 @@
+import { fileOpen } from "browser-fs-access";
 import { atom, useAtom, useAtomValue } from "jotai";
+import { ALL_FORMATS, BlobSource, Input, type PacketStats } from "mediabunny";
+import { useTransition } from "react";
 import { toast } from "sonner";
+import {
+	FolderUploadIcon,
+	SpeedIcon,
+	StorageIcon,
+	TimerIcon,
+	VideoFileIcon,
+} from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { FileInfo } from "@/lib/ffmpeg";
-import {
-	FolderUploadIcon,
-	VideoFileIcon,
-	StorageIcon,
-	TimerIcon,
-	SpeedIcon,
-} from "@/components/icons";
-import { ALL_FORMATS, BlobSource, Input, type PacketStats } from "mediabunny";
-import { fileOpen } from "browser-fs-access";
-import { useTransition } from "react";
+import { Spinner } from "./ui/spinner";
 
 interface SourceFileState {
-	filePath: string;
-	fileInfo: FileInfo | null;
+	blob: File | null;
 	input: Input | null;
 	isSourceSelected: boolean;
 	stats: {
@@ -24,14 +24,14 @@ interface SourceFileState {
 		size: number;
 		height: number;
 		width: number;
+		startDuration: number;
 		duration: number;
 		packetStats: PacketStats | null;
 	};
 }
 
 export const sourceFileAtom = atom<SourceFileState>({
-	filePath: "",
-	fileInfo: null,
+	blob: null,
 	input: null,
 	isSourceSelected: false,
 	stats: {
@@ -40,6 +40,7 @@ export const sourceFileAtom = atom<SourceFileState>({
 		height: 0,
 		width: 0,
 		duration: 0,
+		startDuration: 0,
 		packetStats: null,
 	},
 });
@@ -62,20 +63,21 @@ export default function SourceFile() {
 
 			startTransition(async () => {
 				const track = await sourceInput.getPrimaryVideoTrack();
+				const stats = {
+					name: blob.name,
+					size: blob.size,
+					width: (await track?.getDisplayWidth()) ?? 0,
+					height: (await track?.getDisplayHeight()) ?? 0,
+					startDuration: (await track?.getFirstTimestamp()) ?? 0,
+					duration: (await track?.computeDuration()) ?? 0,
+					packetStats: (await track?.computePacketStats(100)) ?? null,
+				};
 
 				setSourceFile({
-					filePath: "",
-					fileInfo: null,
+					blob: blob,
 					input: sourceInput,
 					isSourceSelected: true,
-					stats: {
-						name: blob.name,
-						size: blob.size,
-						width: (await track?.getDisplayWidth()) ?? 0,
-						height: (await track?.getDisplayHeight()) ?? 0,
-						duration: (await track?.computeDuration()) ?? 0,
-						packetStats: (await track?.computePacketStats(100)) ?? null,
-					},
+					stats,
 				});
 			});
 		} catch (error) {
@@ -86,8 +88,10 @@ export default function SourceFile() {
 	return (
 		<div className="space-y-4">
 			<Card className="overflow-hidden border-zinc-800/50 bg-zinc-900/30">
-				{sourceFile.isSourceSelected ? (
-					<SourceFileDetails />
+				{isPending ? (
+					<Spinner />
+				) : sourceFile.isSourceSelected ? (
+					<SourceFileDetails onChange={selectFile} />
 				) : (
 					<button
 						type="button"
@@ -108,13 +112,13 @@ export default function SourceFile() {
 	);
 }
 
-function SourceFileDetails() {
+function SourceFileDetails({ onChange }: { onChange: () => void }) {
 	const sourceFile = useAtomValue(sourceFileAtom);
 
 	return (
 		<div className="p-5">
 			<div className="flex items-start gap-4 mb-5">
-				<div className="p-3 rounded-xl bg-gradient-to-br from-violet-500/20 to-fuchsia-500/20 border border-violet-500/30">
+				<div className="p-3 rounded-xl bg-linear-to-br from-violet-500/20 to-fuchsia-500/20 border border-violet-500/30">
 					<VideoFileIcon className="w-8 h-8 text-violet-400" />
 				</div>
 				<div className="flex-1 min-w-0">
@@ -128,6 +132,7 @@ function SourceFileDetails() {
 					variant="outline"
 					size="sm"
 					className="cursor-pointer border-zinc-700 hover:bg-zinc-800 hover:text-zinc-100"
+					onClick={() => onChange()}
 				>
 					<FolderUploadIcon className="w-4 h-4 mr-1.5" />
 					Change

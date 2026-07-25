@@ -1,5 +1,4 @@
 {
-	"$schema": "https://biomejs.dev/schemas/2.4.4/schema.json",
 	"vcs": {
 		"enabled": true,
 		"clientKind": "git",
@@ -7,7 +6,7 @@
 	},
 	"files": {
 		"ignoreUnknown": false,
-		"includes": ["src/**/*.tsx", "src/**/*.ts"]
+		"includes": ["src/**/*.tsx", "src/**/*.ts", "!**/src/components/ui/*.tsx"]
 	},
 	"formatter": {
 		"enabled": true,
@@ -16,7 +15,7 @@
 	"linter": {
 		"enabled": true,
 		"rules": {
-			"recommended": true
+			"preset": "recommended"
 		}
 	},
 	"css": {
