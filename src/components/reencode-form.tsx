@@ -1,31 +1,5 @@
-import { useState, startTransition, useRef } from "react";
-import {
-	SupportedVideoEncoders,
-	SupportedVideoFormats,
-	type VideoFormat,
-	type VideoEncoder,
-	isSupportedVideoFormat,
-	isSupportedVideoEncoder,
-} from "@/lib/ffmpeg";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
-import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardHeader,
-	CardTitle,
-	CardDescription,
-} from "@/components/ui/card";
-import { sourceFileAtom } from "@/components/source-file";
-import { RefreshIcon, VideoFileIcon } from "@/components/icons";
-import { useAtomValue } from "jotai";
 import { fileSave } from "browser-fs-access";
+import { useAtomValue } from "jotai";
 import {
 	Conversion,
 	Mp4OutputFormat,
@@ -33,8 +7,33 @@ import {
 	QUALITY_VERY_LOW,
 	StreamTarget,
 } from "mediabunny";
-import { Spinner } from "@/components/ui/spinner";
+import { startTransition, useRef, useState } from "react";
+import { RefreshIcon, VideoFileIcon } from "@/components/icons";
+import { sourceFileAtom } from "@/components/source-file";
+import { Button } from "@/components/ui/button";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
+import {
+	isSupportedVideoEncoder,
+	isSupportedVideoFormat,
+	SupportedVideoEncoders,
+	SupportedVideoFormats,
+	type VideoEncoder,
+	type VideoFormat,
+} from "@/lib/ffmpeg";
 
 const formatLabels: Record<VideoFormat, { label: string; desc: string }> = {
 	mp4: { label: "MP4", desc: "Most compatible" },
@@ -125,101 +124,9 @@ export default function ReencodeForm() {
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-6">
-				<div className="flex gap-2">
-					<div className="space-y-2">
-						<label
-							htmlFor="format-select"
-							className="text-sm font-medium text-zinc-300"
-						>
-							Output Format
-						</label>
-						<Select
-							value={format}
-							onValueChange={(v) => {
-								if (isSupportedVideoFormat(v)) {
-									setFormat(v);
-								}
-							}}
-						>
-							<SelectTrigger
-								id="format-select"
-								className="cursor-pointer bg-zinc-800/50 border-zinc-700 hover:bg-zinc-800 hover:border-zinc-600"
-							>
-								<div className="flex items-center gap-2">
-									<VideoFileIcon className="w-4 h-4 text-zinc-500" />
-									<SelectValue placeholder="Select format" />
-								</div>
-							</SelectTrigger>
-							<SelectContent className="bg-zinc-900 border-zinc-800">
-								{SupportedVideoFormats.map((f) => (
-									<SelectItem
-										className="cursor-pointer focus:bg-zinc-800 focus:text-zinc-100"
-										value={f}
-										key={f}
-									>
-										<div className="flex items-center gap-2">
-											<span className="font-medium">
-												{formatLabels[f].label}
-											</span>
-											<span className="text-zinc-500 text-sm">
-												{formatLabels[f].desc}
-											</span>
-										</div>
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
-
-					<div className="space-y-2">
-						<label
-							htmlFor="format-select"
-							className="text-sm font-medium text-zinc-300"
-						>
-							Encoder
-						</label>
-						<Select
-							value={encoder}
-							onValueChange={(v) => {
-								if (isSupportedVideoEncoder(v)) {
-									setEncoder(v);
-								}
-							}}
-						>
-							<SelectTrigger
-								id="format-select"
-								className="cursor-pointer bg-zinc-800/50 border-zinc-700 hover:bg-zinc-800 hover:border-zinc-600"
-							>
-								<div className="flex items-center gap-2">
-									<VideoFileIcon className="w-4 h-4 text-zinc-500" />
-									<SelectValue placeholder="Select format" />
-								</div>
-							</SelectTrigger>
-							<SelectContent className="bg-zinc-900 border-zinc-800">
-								{SupportedVideoEncoders.map((f) => (
-									<SelectItem
-										className="cursor-pointer focus:bg-zinc-800 focus:text-zinc-100"
-										value={f}
-										key={f}
-									>
-										<div className="flex items-center gap-2">
-											<span className="font-medium">
-												{encoderLabels[f].label}
-											</span>
-											<span className="text-zinc-500 text-sm">
-												{encoderLabels[f].desc}
-											</span>
-										</div>
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
-				</div>
-
 				<Button
 					type="button"
-					className="w-full cursor-pointer bg-linear-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white font-medium py-6"
+					className="w-full cursor-pointer text-white font-medium py-6"
 					onClick={change}
 					disabled={progressStatus === "processing"}
 				>
@@ -254,7 +161,7 @@ function ProgressStatus(props: ProgressStatsProps) {
 				</p>
 				<Button
 					type="button"
-					className="w-full cursor-pointer bg-linear-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white font-medium py-6"
+					className="w-full cursor-pointer  font-medium py-6"
 					onClick={props.onCancel}
 				>
 					Cancel
