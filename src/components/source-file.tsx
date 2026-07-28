@@ -5,6 +5,7 @@ import { useTransition } from "react";
 import { toast } from "sonner";
 import {
 	FolderUploadIcon,
+	ResolutionIcon,
 	SpeedIcon,
 	StorageIcon,
 	TimerIcon,
@@ -12,9 +13,9 @@ import {
 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import type { FileInfo } from "@/lib/ffmpeg";
-import { Spinner } from "./ui/spinner";
+import { Spinner } from "@/components/ui/spinner";
 
+// TODO: need more stats
 interface SourceFileState {
 	blob: File | null;
 	input: Input | null;
@@ -26,6 +27,7 @@ interface SourceFileState {
 		width: number;
 		startDuration: number;
 		duration: number;
+		codec: string;
 		packetStats: PacketStats | null;
 	};
 }
@@ -36,6 +38,7 @@ export const sourceFileAtom = atom<SourceFileState>({
 	isSourceSelected: false,
 	stats: {
 		name: "",
+		codec: "",
 		size: 0,
 		height: 0,
 		width: 0,
@@ -63,14 +66,19 @@ export default function SourceFile() {
 
 			startTransition(async () => {
 				const track = await sourceInput.getPrimaryVideoTrack();
+				if (!track) {
+					throw new Error("no video track available");
+				}
+
 				const stats = {
 					name: blob.name,
 					size: blob.size,
-					width: (await track?.getDisplayWidth()) ?? 0,
-					height: (await track?.getDisplayHeight()) ?? 0,
-					startDuration: (await track?.getFirstTimestamp()) ?? 0,
-					duration: (await track?.computeDuration()) ?? 0,
-					packetStats: (await track?.computePacketStats(100)) ?? null,
+					codec: (await track.getCodecParameterString()) ?? "",
+					width: (await track.getDisplayWidth()) ?? 0,
+					height: (await track.getDisplayHeight()) ?? 0,
+					startDuration: (await track.getFirstTimestamp()) ?? 0,
+					duration: (await track.computeDuration()) ?? 0,
+					packetStats: (await track.computePacketStats(100)) ?? null,
 				};
 
 				setSourceFile({
@@ -86,29 +94,27 @@ export default function SourceFile() {
 	};
 
 	return (
-		<div className="space-y-4">
-			<Card className="overflow-hidden border-zinc-800/50 bg-zinc-900/30">
-				{isPending ? (
-					<Spinner />
-				) : sourceFile.isSourceSelected ? (
-					<SourceFileDetails onChange={selectFile} />
-				) : (
-					<button
-						type="button"
-						onClick={selectFile}
-						className="w-full flex flex-col items-center justify-center py-12 px-4 cursor-pointer group"
-					>
-						<div className="p-4 rounded-2xl bg-zinc-800/50 group-hover:bg-violet-500/20 transition-colors duration-300 mb-4">
-							<FolderUploadIcon className="w-10 h-10 text-zinc-500 group-hover:text-violet-400 transition-colors" />
-						</div>
-						<p className="text-zinc-300 font-medium mb-1">Select Video File</p>
-						<p className="text-sm text-zinc-500">
-							Click to browse or drag and drop
-						</p>
-					</button>
-				)}
-			</Card>
-		</div>
+		<Card className="overflow-hidden border-zinc-800/50 bg-zinc-900/30">
+			{isPending ? (
+				<Spinner />
+			) : sourceFile.isSourceSelected ? (
+				<SourceFileDetails onChange={selectFile} />
+			) : (
+				<button
+					type="button"
+					onClick={selectFile}
+					className="w-full flex flex-col items-center justify-center py-12 px-4 cursor-pointer group"
+				>
+					<div className="p-4 rounded-2xl bg-zinc-800/50 group-hover:bg-violet-500/20 transition-colors duration-300 mb-4">
+						<FolderUploadIcon className="w-10 h-10 text-zinc-500 group-hover:text-violet-400 transition-colors" />
+					</div>
+					<p className="text-zinc-300 font-medium mb-1">Select Video File</p>
+					<p className="text-sm text-zinc-500">
+						Click to browse or drag and drop
+					</p>
+				</button>
+			)}
+		</Card>
 	);
 }
 
@@ -145,7 +151,7 @@ function SourceFileDetails({ onChange }: { onChange: () => void }) {
 					<div>
 						<p className="text-xs text-zinc-500">Size</p>
 						<p className="text-sm font-medium text-zinc-200">
-							{sourceFile.stats.size}
+							{(sourceFile.stats.size / (1024 * 1024)).toFixed(2)} mb
 						</p>
 					</div>
 				</div>
@@ -154,7 +160,7 @@ function SourceFileDetails({ onChange }: { onChange: () => void }) {
 					<div>
 						<p className="text-xs text-zinc-500">Duration</p>
 						<p className="text-sm font-medium text-zinc-200">
-							{sourceFile.stats.duration}
+							{sourceFile.stats.duration.toFixed(2)} sec
 						</p>
 					</div>
 				</div>
@@ -163,15 +169,26 @@ function SourceFileDetails({ onChange }: { onChange: () => void }) {
 					<div>
 						<p className="text-xs text-zinc-500">FPS</p>
 						<p className="text-sm font-medium text-zinc-200">
-							{sourceFile.stats.packetStats?.averagePacketRate ?? 0}
+							{Math.ceil(sourceFile.stats.packetStats?.averagePacketRate ?? 0)}
+						</p>
+					</div>
+				</div>
+				<div className="flex items-center gap-2.5 p-2.5 rounded-lg bg-zinc-800/40">
+					<ResolutionIcon className="w-4 h-4 text-zinc-500" />
+					<div>
+						<p className="text-xs text-zinc-500">Resolution</p>
+						<p className="text-sm font-medium text-zinc-200">
+							{sourceFile.stats.width} x {sourceFile.stats.height}
 						</p>
 					</div>
 				</div>
 				<div className="flex items-center gap-2.5 p-2.5 rounded-lg bg-zinc-800/40">
 					<VideoFileIcon className="w-4 h-4 text-zinc-500" />
 					<div>
-						<p className="text-xs text-zinc-500">Format</p>
-						<p className="text-sm font-medium text-zinc-200 uppercase">n/a</p>
+						<p className="text-xs text-zinc-500">Codec</p>
+						<p className="text-sm font-medium text-zinc-200 uppercase">
+							{sourceFile.stats.codec}
+						</p>
 					</div>
 				</div>
 			</div>

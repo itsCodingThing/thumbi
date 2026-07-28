@@ -2,6 +2,7 @@ import { CgSpinnerTwo } from "react-icons/cg";
 
 export {
 	MdAudioFile as AudioFileIcon,
+	MdDevices as ResolutionIcon,
 	MdDriveFolderUpload as FolderUploadIcon,
 	MdDriveFolderUpload as FolderOpenIcon,
 	MdGraphicEq as GraphicEqIcon,

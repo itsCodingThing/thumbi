@@ -1,6 +1,7 @@
+import { fileOpen, fileSave } from "browser-fs-access";
 import { useAtomValue } from "jotai";
 import { CanvasSink } from "mediabunny";
-import { startTransition, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { FolderOpenIcon } from "@/components/icons";
 import { sourceFileAtom } from "@/components/source-file";
@@ -15,12 +16,17 @@ import {
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 
 export default function ThumbnailForm() {
+	const [blobs, setBlobs] = useState<Blob[]>([]);
 	const sourceFile = useAtomValue(sourceFileAtom);
-	const [thumbs, setThumbs] = useState(50);
+	const [thumbs, setThumbs] = useState(10);
 	const [progress, setProgress] = useState(thumbs);
 	const [progressStatus, setProgressStatus] = useState<
 		"idle" | "processing" | "finished"
 	>("idle");
+
+	useEffect(() => {
+		setBlobs([]);
+	}, [sourceFile]);
 
 	const generateThumbnail = async () => {
 		try {
@@ -61,30 +67,24 @@ export default function ThumbnailForm() {
 				fit: "fill",
 			});
 
-			// FIX: only works in the chrome
-			const dirHandle = await window.showDirectoryPicker();
-
 			setProgressStatus("processing");
 			for await (const wrappedCanvas of sink.canvasesAtTimestamps(timestamps)) {
 				if (wrappedCanvas) {
 					const canvasElement = wrappedCanvas.canvas as HTMLCanvasElement;
-					const fileHandle = await dirHandle.getFileHandle(
-						`${window.crypto.randomUUID()}.jpg`,
-						{
-							create: true,
+					canvasElement.toBlob(
+						(blob) => {
+							startTransition(() => {
+								setProgress((prev) => prev - 1);
+
+								if (blob) {
+									// FIX: need better way to manage blobs
+									setBlobs((prev) => [...prev, blob]);
+								}
+							});
 						},
+						"image/webp",
+						0.5, // quality
 					);
-
-					const writalbe = await fileHandle.createWritable();
-
-					canvasElement.toBlob(async (blob) => {
-						await writalbe.write(blob!);
-						await writalbe.close();
-
-						startTransition(() => {
-							setProgress((prev) => prev - 1);
-						});
-					}, "image/jpg");
 				} else {
 					// TODO: Add something to indicate that the thumbnail is missing
 				}
@@ -100,43 +100,79 @@ export default function ThumbnailForm() {
 	};
 
 	return (
-		<Card className="border-zinc-800/50 bg-zinc-900/30">
-			<CardHeader>
-				<CardTitle className="text-zinc-100 flex items-center gap-2">
-					<FolderOpenIcon className="w-5 h-5" />
-					Generate Thumbnails
-				</CardTitle>
-				<CardDescription className="text-zinc-500">
-					Extract multiple frames from your video
-				</CardDescription>
-			</CardHeader>
-			<CardContent className="space-y-6">
-				<div className="space-y-3">
-					<div className="flex items-center justify-between">
-						<label
-							htmlFor="thumbnail-count"
-							className="text-sm font-medium text-zinc-300"
-						>
-							Number of Thumbnails
-						</label>
-						<span className="text-sm text-white font-semibold px-2.5 py-0.5 rounded-md">
-							{thumbs}
-						</span>
+		<>
+			<Card className="border-zinc-800/50 bg-zinc-900/30">
+				<CardHeader>
+					<CardTitle className="text-zinc-100 flex items-center gap-2">
+						<FolderOpenIcon className="w-5 h-5" />
+						Generate Thumbnails
+					</CardTitle>
+					<CardDescription className="text-zinc-500">
+						Extract multiple frames from your video
+					</CardDescription>
+				</CardHeader>
+				<CardContent className="space-y-6">
+					<div className="space-y-3">
+						<div className="flex items-center justify-between">
+							<label
+								htmlFor="thumbnail-count"
+								className="text-sm font-medium text-zinc-300"
+							>
+								Number of Thumbnails
+							</label>
+							<span className="text-sm text-white font-semibold px-2.5 py-0.5 rounded-md">
+								{thumbs}
+							</span>
+						</div>
 					</div>
-				</div>
 
-				<Button
-					type="button"
-					className="w-full cursor-pointer hover:bg-zinc-800 border text-white font-medium py-6"
-					onClick={generateThumbnail}
-				>
-					Generate Thumbnails
-				</Button>
-				{progressStatus === "processing" && (
-					<ProgressStatus progress={thumbs - progress} />
-				)}
-			</CardContent>
-		</Card>
+					<Button
+						type="button"
+						className="w-full cursor-pointer hover:bg-zinc-800 border text-white font-medium py-6"
+						onClick={generateThumbnail}
+					>
+						Generate Thumbnails
+					</Button>
+					{progressStatus === "processing" && (
+						<ProgressStatus progress={thumbs - progress} />
+					)}
+				</CardContent>
+			</Card>
+
+			<Card className="border-zinc-800/50 bg-zinc-900/30 mt-2">
+				<CardHeader>
+					<CardTitle className="text-zinc-100 flex items-center gap-2">
+						<FolderOpenIcon className="w-5 h-5" />
+						Preview Thumbnails
+					</CardTitle>
+					<CardDescription className="text-zinc-500">
+						Click to Download
+					</CardDescription>
+				</CardHeader>
+				<CardContent>
+					<div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+						{blobs.length > 0 &&
+							blobs.map((b, i) => {
+								const url = URL.createObjectURL(b);
+
+								return (
+									<img
+										className="cursor-pointer rounded"
+										key={i}
+										src={url}
+										onLoad={() => {
+											URL.revokeObjectURL(url);
+										}}
+										onClick={async () => {
+											await fileSave(b);
+										}}
+									/>
+								);
+							})}
+					</div>
+				</CardContent>
+			</Card>
+		</>
 	);
 }
 

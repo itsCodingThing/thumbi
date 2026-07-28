@@ -33,7 +33,7 @@ export default function App() {
 
 			<div className="container mx-auto px-4 py-6 max-w-3xl">
 				<Tabs defaultValue="video" className="space-y-6">
-					<TabsList className="grid w-full grid-cols-2 bg-zinc-900/50 p-1 rounded-xl h-auto">
+					<TabsList className="grid w-full grid-cols-2 bg-zinc-900/50 border p-1 rounded-xl h-auto">
 						<TabsTrigger
 							className="data-[state=active]:bg-zinc-800 data-[state=active]:text-zinc-100 text-zinc-80 rounded-lg py-2.5 font-medium transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer"
 							value="video"
