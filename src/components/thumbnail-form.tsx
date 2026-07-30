@@ -1,4 +1,4 @@
-import { fileOpen, fileSave } from "browser-fs-access";
+import { fileSave } from "browser-fs-access";
 import { useAtomValue } from "jotai";
 import { CanvasSink } from "mediabunny";
 import { startTransition, useEffect, useState } from "react";
@@ -23,10 +23,6 @@ export default function ThumbnailForm() {
 	const [progressStatus, setProgressStatus] = useState<
 		"idle" | "processing" | "finished"
 	>("idle");
-
-	useEffect(() => {
-		setBlobs([]);
-	}, [sourceFile]);
 
 	const generateThumbnail = async () => {
 		try {
@@ -120,9 +116,17 @@ export default function ThumbnailForm() {
 							>
 								Number of Thumbnails
 							</label>
-							<span className="text-sm text-white font-semibold px-2.5 py-0.5 rounded-md">
-								{thumbs}
-							</span>
+							<input
+								className="text-white w-16 border rounded p-1"
+								value={thumbs}
+								onChange={(e) => {
+									const value = Number(e.currentTarget.value);
+
+									if (value <= 10) {
+										setThumbs(value);
+									}
+								}}
+							/>
 						</div>
 					</div>
 
@@ -157,6 +161,7 @@ export default function ThumbnailForm() {
 
 								return (
 									<img
+										alt="generated image"
 										className="cursor-pointer rounded"
 										key={i}
 										src={url}

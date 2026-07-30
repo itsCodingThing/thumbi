@@ -1,7 +1,7 @@
 import { fileOpen } from "browser-fs-access";
 import { atom, useAtom, useAtomValue } from "jotai";
 import { ALL_FORMATS, BlobSource, Input, type PacketStats } from "mediabunny";
-import { useTransition } from "react";
+import { useEffect, useTransition } from "react";
 import { toast } from "sonner";
 import {
 	FolderUploadIcon,
@@ -53,11 +53,12 @@ export default function SourceFile() {
 	const [isPending, startTransition] = useTransition();
 
 	const selectFile = async () => {
+		if (sourceFile.input) {
+			sourceFile.input.dispose();
+		}
+
 		try {
 			const blob = await fileOpen();
-			if (!blob) {
-				throw new Error("no path");
-			}
 
 			const sourceInput = new Input({
 				source: new BlobSource(blob),
@@ -65,31 +66,39 @@ export default function SourceFile() {
 			});
 
 			startTransition(async () => {
-				const track = await sourceInput.getPrimaryVideoTrack();
-				if (!track) {
-					throw new Error("no video track available");
+				try {
+					if (!(await sourceInput.canRead())) {
+						throw new Error("can not read format");
+					}
+
+					const track = await sourceInput.getPrimaryVideoTrack();
+					if (!track) {
+						throw new Error("no video track available");
+					}
+
+					const stats = {
+						name: blob.name,
+						size: blob.size,
+						codec: (await track.getCodecParameterString()) ?? "",
+						width: (await track.getDisplayWidth()) ?? 0,
+						height: (await track.getDisplayHeight()) ?? 0,
+						startDuration: (await track.getFirstTimestamp()) ?? 0,
+						duration: (await track.computeDuration()) ?? 0,
+						packetStats: (await track.computePacketStats(100)) ?? null,
+					};
+
+					setSourceFile({
+						blob: blob,
+						input: sourceInput,
+						isSourceSelected: true,
+						stats,
+					});
+				} catch (error) {
+					toast.error(`${error}`);
 				}
-
-				const stats = {
-					name: blob.name,
-					size: blob.size,
-					codec: (await track.getCodecParameterString()) ?? "",
-					width: (await track.getDisplayWidth()) ?? 0,
-					height: (await track.getDisplayHeight()) ?? 0,
-					startDuration: (await track.getFirstTimestamp()) ?? 0,
-					duration: (await track.computeDuration()) ?? 0,
-					packetStats: (await track.computePacketStats(100)) ?? null,
-				};
-
-				setSourceFile({
-					blob: blob,
-					input: sourceInput,
-					isSourceSelected: true,
-					stats,
-				});
 			});
 		} catch (error) {
-			toast.error(`Unable to select path: ${error}`);
+			toast.error(`${error}`);
 		}
 	};
 

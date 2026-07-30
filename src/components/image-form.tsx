@@ -1,7 +1,7 @@
+import { fileOpen } from "browser-fs-access";
 import { atom, useAtom } from "jotai";
 import { useState } from "react";
 import { toast } from "sonner";
-import { useFullScreenLoader } from "@/components/full-screen-loader";
 import { FolderUploadIcon, ImageIcon, TransformIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,23 +11,20 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
-import { fileOpenDialog, fileSaveDialog } from "@/lib/file-dialog";
 
 interface ImageFileState {
 	filePath: string;
 	fileName: string;
 	fileSize: string;
+	blob: Blob | null;
 }
 
-const imageFile = atom<ImageFileState>({
+const imageFileAtom = atom<ImageFileState>({
 	filePath: "",
 	fileName: "",
 	fileSize: "",
+	blob: null,
 });
-
-export function useImageFile() {
-	return useAtom(imageFile);
-}
 
 export const SupportedImageFormats = [
 	"png",
@@ -40,74 +37,26 @@ export const SupportedImageFormats = [
 export type ImageFormat = (typeof SupportedImageFormats)[number];
 
 export default function ImageForm() {
-	const { setScreenLoader } = useFullScreenLoader();
-	const [imageFile, setImageFile] = useImageFile();
+	const [imageFile, setImageFile] = useAtom(imageFileAtom);
 	const [destination, setDestination] = useState("");
 	const [format, setFormat] = useState<ImageFormat>("png");
 
 	const selectFile = async () => {
 		try {
-			const blob = await fileOpenDialog({
-				multiple: false,
-				directory: false,
-				filters: [
-					{
-						name: "Images",
-						extensions: [...SupportedImageFormats],
-					},
-				],
-			});
-
-			if (!blob) {
-				return;
-			}
+			const blob = await fileOpen();
 
 			setImageFile({
-				filePath: blob,
-				fileName: blob.split(/[/\\]/).pop() || "Unknown",
-				fileSize: "0",
+				filePath: blob.name,
+				fileName: blob.name,
+				fileSize: blob.size.toString(),
+				blob,
 			});
 		} catch (error) {
-			toast.error(`Unable to select image: ${error}`);
+			toast.error(`${error}`);
 		}
 	};
 
-	const selectSave = async () => {
-		try {
-			const blob = await fileSaveDialog({
-				filters: [
-					{
-						name: "Image",
-						extensions: [format],
-					},
-				],
-			});
-
-			if (!blob) {
-				return;
-			}
-
-			setDestination(blob);
-		} catch (error) {
-			toast.error("Unable to select destination path");
-		}
-	};
-
-	const convertImage = async () => {
-		setScreenLoader(true);
-
-		try {
-			toast.success(
-				`Converting ${imageFile.fileName} to ${format.toUpperCase()}`,
-			);
-		} catch (error) {
-			toast.error("Unable to convert image");
-		}
-
-		setScreenLoader(false);
-	};
-
-	const isDisabled = !imageFile.filePath || !destination;
+	const convertImage = async () => {};
 
 	return (
 		<div className="space-y-6">
@@ -206,7 +155,6 @@ export default function ImageForm() {
 									id="image-save"
 									variant="outline"
 									className="cursor-pointer border-zinc-700 hover:bg-zinc-800 hover:text-zinc-100"
-									onClick={selectSave}
 								>
 									Save As
 								</Button>
@@ -217,11 +165,8 @@ export default function ImageForm() {
 							type="button"
 							className="w-full cursor-pointer bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white font-medium py-6"
 							onClick={convertImage}
-							disabled={isDisabled}
 						>
-							{isDisabled
-								? "Select an image and output location"
-								: `Convert to ${format.toUpperCase()}`}
+							{`Convert to ${format.toUpperCase()}`}
 						</Button>
 					</CardContent>
 				</Card>

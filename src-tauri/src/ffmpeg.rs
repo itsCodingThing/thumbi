@@ -1,10 +1,12 @@
 use std::{path::Path, process::Command, thread};
 
-pub async fn gen_thumb(
+pub async fn probe() {}
+
+pub async fn generate_thumbnail(
     ffmpeg_path: String,
     source_file: String,
     destination: String,
-) -> Result<String, String> {
+) -> anyhow::Result<String, String> {
     let file_path = Path::new(destination.as_str()).join("thumb_%03d.jpg");
 
     let gen_thumb = thread::spawn(move || {
